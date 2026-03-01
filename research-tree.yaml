@@ -1,0 +1,21 @@
+project:
+  title: "Linear Attention Training Efficiency Optimization"
+  domain: "ML Systems / Efficient Transformers / Architecture"
+  started: "2026-03-01"
+  status: active
+  repo: "https://github.com/AmberLJC/linear-attention-efficiency"
+  constraints:
+    - "CPU-only"
+    - "Simulation and small-scale empirical experiments"
+  research_question: |
+    How can linear attention training be made more efficient across multiple dimensions:
+    architecture design, kernel computation, memory access, communication patterns,
+    and hardware utilization? Broad exploration — no dimension excluded.
+
+field_understanding:
+  sota_summary: ""
+  key_papers: []
+  open_problems: []
+  underexplored_areas: []
+
+hypotheses: []
