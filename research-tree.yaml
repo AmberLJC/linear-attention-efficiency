@@ -75,13 +75,22 @@ hypotheses:
     statement: |
       Start training with low gamma (0.5-0.8): forces low-rank compressible states,
       acts as curriculum from local-to-global context. Anneal toward high gamma as
-      training matures. Benefits: reduced memory pressure early, regularization,
-      enables low-rank state approximation throughout early training.
+      training matures.
     scores: {novelty: 5, importance: 4, cpu_feasibility: 5, average: 4.67}
-    status: PROPOSED
-    next: |
-      Test on associative recall: fixed gamma=0.99 vs annealed gamma (0.5->0.99).
-      Measure convergence speed and accuracy.
+    status: EMPIRICALLY_REFUTED
+    experiment: exp019
+    result: |
+      REFUTED on associative recall. Exp019 (D=32, SEQ=48, VOCAB=24, 1000 steps):
+        A (fixed 0.95): 12.5% final acc, reaches 12% at step 150
+        B (curriculum 0.5->0.95): 12.5% final acc, reaches 12% at step 600 (4x slower!)
+        C (fixed 0.50): 4.9% final acc, never reaches threshold
+      Curriculum delays convergence by 4x with NO accuracy benefit. Low gamma stalls
+      learning because the model cannot bridge key-value pairs that span > 12 tokens.
+    revised_hypothesis: |
+      H3-revised: Curriculum may help on tasks with local structure that bootstraps
+      global learning (e.g., LM), but hurts pure retrieval tasks.
+      Status: ANALYTICAL_ONLY — needs test on LM/synthetic language task.
+    next: Test H3-revised on a synthetic LM task where local n-gram patterns exist.
 
   - id: H4
     title: "State communication scales O(D^2) vs O(L*D) for softmax"

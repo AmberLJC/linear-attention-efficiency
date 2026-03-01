@@ -126,3 +126,33 @@
 3. Does the dark zone create implicit regularization (can't overfit what you can't learn)?
 4. What's the optimal N-head gamma distribution for a given task type (recall vs LM)?
 5. H6 (sequence length curriculum) still UNTESTED — should it interact with gamma warmup?
+
+## Cycle 4 — 2026-03-01 09:06 UTC
+
+### Exp019: Decay Curriculum H3 — EMPIRICALLY REFUTED (task-dependent failure)
+- **Conditions**: A=fixed gamma=0.95, B=curriculum 0.5→0.95 over 600 steps, C=fixed gamma=0.5
+- **Task**: Associative recall, D=32, SEQ=48, VOCAB=24, BATCH=32, 1000 steps
+- **Results**:
+  - A (fixed 0.95): 12.5% final acc, reaches 12% at step ~150
+  - B (curriculum 0.5→0.95): 12.5% final acc, reaches 12% at step ~600 (4x slower!)
+  - C (fixed 0.50): 4.9% final acc, never reaches 12%
+- **Verdict**: H3 EMPIRICALLY REFUTED for associative recall. Curriculum offers NO accuracy benefit
+  and is 4x SLOWER to converge. The low-gamma phase stalls learning entirely—model only starts
+  improving when gamma approaches 0.95 (step 600). Low gamma (0.5) = context window too short
+  to bridge key-value pairs at distance >12 tokens.
+- **Mechanistic interpretation**: Associative recall requires remembering key-value bindings across
+  the full sequence. Low gamma aggressively forgets early pairs before query arrives.
+  Training with low gamma is "blind" to the long-range structure of the task.
+- **Revised hypothesis**: Curriculum might help on tasks that have meaningful LOCAL structure
+  in early layers (e.g., syntactic parsing), but hurts on tasks requiring global memory.
+  H3-revised: Curriculum is task-dependent — only beneficial when local patterns exist that
+  bootstrap learning of global ones. Status: ANALYTICAL_ONLY until tested on LM task.
+
+### Key Finding — H3 is TASK-DEPENDENT
+- Low gamma is not a useful learning signal for pure associative recall
+- Fixed high gamma (0.95) is best: reaches plateau fastest
+- Implication for training practice: DO NOT anneal gamma down from high values for
+  recall/retrieval tasks. Use high gamma throughout.
+- This ALSO validates H2 from a training perspective: decay=0.95 requires rank=46 states,
+  and the model NEEDS that expressivity from step 1. Reducing it via low gamma early
+  doesn't "regularize" usefully — it just handicaps the model.
