@@ -131,18 +131,20 @@ hypotheses:
       provide ZERO additional temporal coverage. This improves training by enabling gradient
       flow through different temporal scales simultaneously.
     scores: {novelty: 4, importance: 4, cpu_feasibility: 5, average: 4.33}
-    status: TESTED-SUPPORTED
-    experiment: exp008
+    status: EMPIRICALLY_REFUTED
+    experiment: exp008, exp020
     result: |
-      Exp008 (D=32, L=1024): Heterogeneous 2-head geom-spaced achieves 89.09% temporal
-      coverage uniformity — equal to uniform gamma=0.99 single head (89.47%).
-      4x uniform 0.95 heads: 63.89% (identical to single head — zero benefit from copies).
-      Geom-optimal assignment: coverage peaks at N=2 heads, then slightly decreases.
-      Fundamental structural insight: each head should have a UNIQUE gamma; duplicating
-      gamma wastes capacity. Combined multi-scale coverage outperforms any single gamma.
+      Exp008 (ANALYTICAL_ONLY): Heterogeneous 2-head geom-spaced achieves 89.09% temporal
+      coverage uniformity — structural metric showed benefit. But coverage entropy != task perf.
+      Exp020 (REAL TRAINING, D=32, 4-head GLA, associative recall, 2000 steps):
+        A-uniform [0.95,0.95,0.95,0.95]: 27.11% final acc
+        B-hetero  [0.5,0.8,0.95,0.99]:  27.25% final acc
+        C-wide    [0.3,0.7,0.9,0.99]:   27.03% final acc
+      NO meaningful difference (~0.2% spread). Gamma diversity does NOT improve task accuracy.
+      Temporal coverage entropy was a misleading structural proxy metric.
     next: |
-      Test whether geom-spaced gamma initialization trains faster on LM task vs uniform.
-      Also: does gradient flow through low-gamma heads benefit early training?
+      H10 REFUTED for associative recall. Coverage diversity =/= learning advantage.
+      Open question: does task type matter? Test on synthetic LM or pattern classification.
 
   - id: H11
     title: "Naive online low-rank state projection is harmful — lazy projection recovers it"

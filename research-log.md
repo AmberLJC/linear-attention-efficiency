@@ -156,3 +156,22 @@
 - This ALSO validates H2 from a training perspective: decay=0.95 requires rank=46 states,
   and the model NEEDS that expressivity from step 1. Reducing it via low gamma early
   doesn't "regularize" usefully — it just handicaps the model.
+
+## Cycle 5 — 2026-03-01 13:26 UTC
+
+### Exp020: H10 Heterogeneous Gamma Heads — EMPIRICALLY_REFUTED
+
+- **Hypothesis**: Geometrically-spaced gamma values across attention heads improves training vs uniform gamma, by providing multi-scale temporal coverage.
+- **Conditions** (4-head GLA, D=32, associative recall, 2000 steps):
+  - A-uniform: gammas=[0.95, 0.95, 0.95, 0.95] → **27.11% final acc**
+  - B-hetero:  gammas=[0.5, 0.8, 0.95, 0.99]   → **27.25% final acc**
+  - C-wide:    gammas=[0.3, 0.7, 0.9, 0.99]     → **27.03% final acc**
+- **Result**: NO meaningful difference (< 0.3% spread across conditions). None reached 80% accuracy threshold within 2000 steps.
+- **Verdict**: H10 EMPIRICALLY_REFUTED. Coverage entropy (exp008, ANALYTICAL) was a misleading proxy — it measures structural diversity, not task learning dynamics.
+- **Key lesson**: Structural information-theoretic metrics (coverage entropy, temporal coverage %) do not necessarily predict training performance. The associative recall task doesn't benefit from multi-scale temporal coverage because all key-value pairs are equally important regardless of distance.
+- **Revised question**: Could heterogeneous gamma help on tasks with genuinely multi-scale structure (e.g., hierarchical syntax, LM)? Remains ANALYTICAL_ONLY.
+
+### Status After Cycle 5
+- H3: EMPIRICALLY_REFUTED (curriculum hurts pure recall)
+- H10: EMPIRICALLY_REFUTED (gamma diversity ≠ accuracy gain)
+- **Next priority**: H-lowrank (low-rank state factorization) — most practically important untested hypothesis, directly connected to confirmed H2 (decay controls state rank).
