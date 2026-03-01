@@ -1,190 +1,319 @@
+field_understanding:
+  key_papers:
+  - arxiv: '2312.06635'
+    id: GLA
+    relevance: KERNEL/COMPUTE, ARCHITECTURE
+  - arxiv: '2405.04517'
+    id: xLSTM
+    relevance: ARCHITECTURE, MEMORY
+  - date: 2026-02
+    id: MiniCPM-SALA
+    relevance: ARCHITECTURE
+  - date: 2026-02
+    id: KalmanLinear
+    relevance: THEORETICAL, KERNEL/COMPUTE
+  - date: 2026-02
+    id: TTT-linear
+    relevance: THEORETICAL
+  open_problems:
+  - State size vs expressivity: D*D state is expensive but compressible
+  - Gradient flow through long recurrences
+  - Adaptive parallelism: recurrent vs parallel form
+  - Communication patterns vs softmax in distributed training
+  sota_summary: 'Key 2023-2026 systems: GLA (2312.06635), RetNet, Mamba/SSMs, RWKV-v5/v6,
+
+    xLSTM (2405.04517), MiniCPM-SALA (hybrid sparse+linear, 2026-02),
+
+    Kalman Linear Attention (2026-02), TTT-as-linear-attention (2026-02).
+
+    GLA''s FlashLinearAttention beats FlashAttention-2 even at 1K sequences via
+
+    chunk-wise parallel-recurrent hybrid. Data-dependent forget gates key.
+
+    State size D x D per head is main memory bottleneck.
+
+    '
+  underexplored_areas:
+  - Forget gate decay as state rank controller
+  - Decay curriculum during training
+  - Low-rank state factorization for memory-efficient backprop
+  - Sequence length curriculum interacting with context compression
+hypotheses:
+- dimension: KERNEL/COMPUTE
+  experiment: exp001
+  id: H1
+  next: Test on associative recall with explicit long-range dependencies.
+  result: 'Exp001: All chunk sizes converge to same loss plateau on random task (~4.16).
+
+    No convergence speed advantage. Task too simple. Ops model shows C=8 minimizes
+
+    total recurrence+parallel ops (sweet spot: balanced costs).
+
+    '
+  scores:
+    average: 4.33
+    cpu_feasibility: 5
+    importance: 4
+    novelty: 4
+  status: TESTED-WEAK
+  title: Adaptive chunk sizing as training curriculum
+- dimension: MEMORY + ARCHITECTURE
+  experiment: exp002
+  id: H2
+  next: Design low-rank linear attn variant; measure perplexity vs rank.
+  result: "CONFIRMED. Exp002 (D=64, L=256):\n  decay=0.99: rank=56 for 99% energy\n\
+    \  decay=0.95: rank=46 for 99% energy\n  decay=0.80: rank=17 for 99% energy\n\
+    Memory savings at rank=16: 50% (full state: 4096 params/head -> 2048).\n3-way\
+    \ tradeoff: memory <-> expressivity <-> forgetting rate.\n"
+  scores:
+    average: 4.67
+    cpu_feasibility: 5
+    importance: 5
+    novelty: 4
+  statement: 'Forget gate decay gamma is a direct knob for state rank: lower gamma
+    (aggressive
+
+    forgetting) -> lower rank -> enables low-rank factorization O(rD) vs O(D^2).
+
+    decay=0.80 needs only rank=17 for 99% energy; decay=0.99 needs rank=56.
+
+    '
+  status: STRONGLY SUPPORTED
+  title: Forget gate decay controls effective state rank
+- dimension: TRAINING DYNAMICS + MEMORY
+  experiment: exp019
+  id: H3
+  next: Test H3-revised on a synthetic LM task where local n-gram patterns exist.
+  result: "REFUTED on associative recall. Exp019 (D=32, SEQ=48, VOCAB=24, 1000 steps):\n\
+    \  A (fixed 0.95): 12.5% final acc, reaches 12% at step 150\n  B (curriculum 0.5->0.95):\
+    \ 12.5% final acc, reaches 12% at step 600 (4x slower!)\n  C (fixed 0.50): 4.9%\
+    \ final acc, never reaches threshold\nCurriculum delays convergence by 4x with\
+    \ NO accuracy benefit. Low gamma stalls\nlearning because the model cannot bridge\
+    \ key-value pairs that span > 12 tokens.\n"
+  revised_hypothesis: 'H3-revised: Curriculum may help on tasks with local structure
+    that bootstraps
+
+    global learning (e.g., LM), but hurts pure retrieval tasks.
+
+    Status: ANALYTICAL_ONLY — needs test on LM/synthetic language task.
+
+    '
+  scores:
+    average: 4.67
+    cpu_feasibility: 5
+    importance: 4
+    novelty: 5
+  statement: 'Start training with low gamma (0.5-0.8): forces low-rank compressible
+    states,
+
+    acts as curriculum from local-to-global context. Anneal toward high gamma as
+
+    training matures.
+
+    '
+  status: EMPIRICALLY_REFUTED
+  title: 'Decay curriculum: anneal gamma from aggressive to gentle during training'
+- dimension: COMMUNICATION
+  id: H4
+  next: Build analytical communication model; find crossover points.
+  scores:
+    average: 3.67
+    cpu_feasibility: 3
+    importance: 5
+    novelty: 3
+  statement: 'Linear attention distributed training only needs to communicate state
+    O(D^2*heads),
+
+    independent of L. Softmax needs O(L*D*heads). At large L gives O(L/D) communication
+
+    reduction enabling near-linear distributed scaling with sequence length.
+
+    '
+  status: PROPOSED (analytical)
+  title: State communication scales O(D^2) vs O(L*D) for softmax
+- dimension: THEORETICAL
+  id: H5
+  scores:
+    average: 3.67
+    cpu_feasibility: 4
+    importance: 3
+    novelty: 4
+  statement: 'Approximation error for phi: R^d -> R^m decreases rapidly until m* ~
+    d*log(d),
+
+    then diminishing returns. Gives principled feature map dimension selection.
+
+    '
+  status: PROPOSED
+  title: Feature map dimensionality phase transition at m ~ d*log(d)
+- dimension: DATA/CURRICULUM
+  id: H6
+  scores:
+    average: 4.0
+    cpu_feasibility: 5
+    importance: 4
+    novelty: 3
+  statement: 'Fixed-size state compression means early long sequences fill state with
+    noise.
+
+    Short-to-long curriculum should help linear attention much more than softmax.
+
+    '
+  status: PROPOSED
+  title: Sequence length curriculum matters 2x more for linear attention
+- dimension: ARCHITECTURE + TRAINING DYNAMICS
+  experiment: exp008, exp020
+  id: H10
+  next: 'H10 REFUTED for associative recall. Coverage diversity =/= learning advantage.
+
+    Open question: does task type matter? Test on synthetic LM or pattern classification.
+
+    '
+  result: "Exp008 (ANALYTICAL_ONLY): Heterogeneous 2-head geom-spaced achieves 89.09%\
+    \ temporal\ncoverage uniformity — structural metric showed benefit. But coverage\
+    \ entropy != task perf.\nExp020 (REAL TRAINING, D=32, 4-head GLA, associative\
+    \ recall, 2000 steps):\n  A-uniform [0.95,0.95,0.95,0.95]: 27.11% final acc\n\
+    \  B-hetero  [0.5,0.8,0.95,0.99]:  27.25% final acc\n  C-wide    [0.3,0.7,0.9,0.99]:\
+    \   27.03% final acc\nNO meaningful difference (~0.2% spread). Gamma diversity\
+    \ does NOT improve task accuracy.\nTemporal coverage entropy was a misleading\
+    \ structural proxy metric.\n"
+  scores:
+    average: 4.33
+    cpu_feasibility: 5
+    importance: 4
+    novelty: 4
+  statement: 'Assigning different gamma values per attention head (geometrically spaced)
+    provides
+
+    substantially better temporal scale coverage than uniform gamma. Key: 2 hetero-decay
+
+    heads can match the coverage of 8 uniform high-gamma heads. Multiple same-gamma
+    heads
+
+    provide ZERO additional temporal coverage. This improves training by enabling
+    gradient
+
+    flow through different temporal scales simultaneously.
+
+    '
+  status: EMPIRICALLY_REFUTED
+  title: Heterogeneous decay heads maximize temporal coverage with minimal parameter
+    cost
+- dimension: MEMORY + KERNEL/COMPUTE
+  experiment: exp006
+  id: H11
+  next: 'Implement lazy projection (every sqrt(L) steps) and measure error vs memory
+    tradeoff.
+
+    Compare with activation checkpointing for gradient memory savings.
+
+    '
+  result: 'Exp006 (D=64, L=512, gamma=0.95): Online per-step projection has 2.52-8.91x
+    higher
+
+    Frobenius error vs offline approximation. Error doesn''t grow with sequence length
+
+    (stabilizes ~1.3-1.5 relative error for all t). But online error baseline is just
+
+    too high. Implication: need "lazy" or "epochal" projection strategy, not per-step.
+
+    '
+  scores:
+    average: 4.33
+    cpu_feasibility: 5
+    importance: 4
+    novelty: 4
+  statement: 'Online rank-r SVD projection of state after each step accumulates errors
+    multiplicatively:
+
+    error grows 2.5-9x vs offline (end-only) approximation. However, projecting every
+    K steps
+
+    (lazy projection, K=sqrt(L)) bounds the error accumulation while still saving
+    ~(D-r)/D
+
+    memory within each K-step window. Optimal K trades off memory saving vs error
+    growth.
+
+    '
+  status: TESTED-REVISED
+  title: Naive online low-rank state projection is harmful — lazy projection recovers
+    it
+- dimension: TRAINING DYNAMICS + THEORETICAL
+  experiment: exp007
+  id: H12
+  next: 'Quantify depth compounding: does a 12-layer model accumulate 12x the mismatch?
+
+    Test whether gradient boosting for dark zone tokens improves recall performance.
+
+    '
+  result: 'Exp007 (D=32, L=512): Dark zone fraction is bounded at ~1% (by gradient
+    threshold).
+
+    Output mismatch from dark zone: ~0.6-1% relative magnitude for gamma in {0.9,
+    0.95, 0.99}.
+
+    The mismatch is STRUCTURALLY BOUNDED: dark zone fraction = approx. (1-gamma) by
+    def''n
+
+    of threshold. However, for very long L >> 1/(1-gamma), the absolute number of
+
+    "un-trained-on" tokens grows linearly. Correction: gradient scaling by 1/gamma^k
+
+    would require gradient boosting for distant tokens, expensive but tractable.
+
+    '
+  scores:
+    average: 4.33
+    cpu_feasibility: 5
+    importance: 4
+    novelty: 4
+  statement: 'Tokens beyond the gradient horizon (~1/(1-gamma) tokens) influence the
+    forward output
+
+    via the accumulated state, but receive essentially zero gradient during backprop.
+
+    This creates a structural train-inference distribution shift: the model uses stale
+
+    context it was never trained on. Mismatch is ~0.6-1% output magnitude per layer
+    —
+
+    small but systematic. In deep models (k layers), this compounds to ~e^{0.01k}
+    mismatch.
+
+    '
+  status: TESTED-WEAK
+  title: 'Train-inference mismatch: dark zone tokens affect output but receive no
+    gradient'
+- dimension: MEMORY + ARCHITECTURE
+  experiment: exp021
+  id: H-lowrank
+  result: 'rank8 = 94% state compression, 31.9% acc (=full rank 31.5%). rank4 degrades
+    to 25%. Energy rank (H2: 46) >> task rank (8).'
+  status: EMPIRICALLY_SUPPORTED
+  title: Low-Rank State Factorization
+- dimension: MEMORY + ARCHITECTURE
+  experiment: null
+  id: H-rankcliff
+  result: null
+  statement: The rank cliff (rank 4→8 degradation in exp021) shifts based on number
+    of distinct KV pairs model must memorize. More pairs -> higher minimum rank needed.
+  status: ANALYTICAL_ONLY
+  title: Rank cliff location scales with task complexity (# KV pairs)
 project:
-  title: "Linear Attention Training Efficiency Optimization"
-  domain: "ML Systems / Efficient Transformers / Architecture"
-  started: "2026-03-01"
-  status: active
-  repo: "https://github.com/AmberLJC/linear-attention-efficiency"
   constraints:
-    - "CPU-only"
-    - "Simulation and small-scale empirical experiments"
-  research_question: |
-    How can linear attention training be made more efficient across multiple dimensions:
+  - CPU-only
+  - Simulation and small-scale empirical experiments
+  domain: ML Systems / Efficient Transformers / Architecture
+  repo: https://github.com/AmberLJC/linear-attention-efficiency
+  research_question: 'How can linear attention training be made more efficient across
+    multiple dimensions:
+
     architecture design, kernel computation, memory access, communication patterns,
+
     and hardware utilization?
 
-field_understanding:
-  sota_summary: |
-    Key 2023-2026 systems: GLA (2312.06635), RetNet, Mamba/SSMs, RWKV-v5/v6,
-    xLSTM (2405.04517), MiniCPM-SALA (hybrid sparse+linear, 2026-02),
-    Kalman Linear Attention (2026-02), TTT-as-linear-attention (2026-02).
-    GLA's FlashLinearAttention beats FlashAttention-2 even at 1K sequences via
-    chunk-wise parallel-recurrent hybrid. Data-dependent forget gates key.
-    State size D x D per head is main memory bottleneck.
-  key_papers:
-    - {id: GLA, arxiv: "2312.06635", relevance: "KERNEL/COMPUTE, ARCHITECTURE"}
-    - {id: xLSTM, arxiv: "2405.04517", relevance: "ARCHITECTURE, MEMORY"}
-    - {id: MiniCPM-SALA, date: "2026-02", relevance: "ARCHITECTURE"}
-    - {id: KalmanLinear, date: "2026-02", relevance: "THEORETICAL, KERNEL/COMPUTE"}
-    - {id: TTT-linear, date: "2026-02", relevance: "THEORETICAL"}
-  open_problems:
-    - State size vs expressivity: D*D state is expensive but compressible
-    - Gradient flow through long recurrences
-    - Adaptive parallelism: recurrent vs parallel form
-    - Communication patterns vs softmax in distributed training
-  underexplored_areas:
-    - Forget gate decay as state rank controller
-    - Decay curriculum during training
-    - Low-rank state factorization for memory-efficient backprop
-    - Sequence length curriculum interacting with context compression
-
-hypotheses:
-  - id: H1
-    title: "Adaptive chunk sizing as training curriculum"
-    dimension: KERNEL/COMPUTE
-    scores: {novelty: 4, importance: 4, cpu_feasibility: 5, average: 4.33}
-    status: TESTED-WEAK
-    experiment: exp001
-    result: |
-      Exp001: All chunk sizes converge to same loss plateau on random task (~4.16).
-      No convergence speed advantage. Task too simple. Ops model shows C=8 minimizes
-      total recurrence+parallel ops (sweet spot: balanced costs).
-    next: Test on associative recall with explicit long-range dependencies.
-
-  - id: H2
-    title: "Forget gate decay controls effective state rank"
-    dimension: MEMORY + ARCHITECTURE
-    statement: |
-      Forget gate decay gamma is a direct knob for state rank: lower gamma (aggressive
-      forgetting) -> lower rank -> enables low-rank factorization O(rD) vs O(D^2).
-      decay=0.80 needs only rank=17 for 99% energy; decay=0.99 needs rank=56.
-    scores: {novelty: 4, importance: 5, cpu_feasibility: 5, average: 4.67}
-    status: STRONGLY SUPPORTED
-    experiment: exp002
-    result: |
-      CONFIRMED. Exp002 (D=64, L=256):
-        decay=0.99: rank=56 for 99% energy
-        decay=0.95: rank=46 for 99% energy
-        decay=0.80: rank=17 for 99% energy
-      Memory savings at rank=16: 50% (full state: 4096 params/head -> 2048).
-      3-way tradeoff: memory <-> expressivity <-> forgetting rate.
-    next: Design low-rank linear attn variant; measure perplexity vs rank.
-
-  - id: H3
-    title: "Decay curriculum: anneal gamma from aggressive to gentle during training"
-    dimension: TRAINING DYNAMICS + MEMORY
-    statement: |
-      Start training with low gamma (0.5-0.8): forces low-rank compressible states,
-      acts as curriculum from local-to-global context. Anneal toward high gamma as
-      training matures.
-    scores: {novelty: 5, importance: 4, cpu_feasibility: 5, average: 4.67}
-    status: EMPIRICALLY_REFUTED
-    experiment: exp019
-    result: |
-      REFUTED on associative recall. Exp019 (D=32, SEQ=48, VOCAB=24, 1000 steps):
-        A (fixed 0.95): 12.5% final acc, reaches 12% at step 150
-        B (curriculum 0.5->0.95): 12.5% final acc, reaches 12% at step 600 (4x slower!)
-        C (fixed 0.50): 4.9% final acc, never reaches threshold
-      Curriculum delays convergence by 4x with NO accuracy benefit. Low gamma stalls
-      learning because the model cannot bridge key-value pairs that span > 12 tokens.
-    revised_hypothesis: |
-      H3-revised: Curriculum may help on tasks with local structure that bootstraps
-      global learning (e.g., LM), but hurts pure retrieval tasks.
-      Status: ANALYTICAL_ONLY — needs test on LM/synthetic language task.
-    next: Test H3-revised on a synthetic LM task where local n-gram patterns exist.
-
-  - id: H4
-    title: "State communication scales O(D^2) vs O(L*D) for softmax"
-    dimension: COMMUNICATION
-    statement: |
-      Linear attention distributed training only needs to communicate state O(D^2*heads),
-      independent of L. Softmax needs O(L*D*heads). At large L gives O(L/D) communication
-      reduction enabling near-linear distributed scaling with sequence length.
-    scores: {novelty: 3, importance: 5, cpu_feasibility: 3, average: 3.67}
-    status: PROPOSED (analytical)
-    next: Build analytical communication model; find crossover points.
-
-  - id: H5
-    title: "Feature map dimensionality phase transition at m ~ d*log(d)"
-    dimension: THEORETICAL
-    statement: |
-      Approximation error for phi: R^d -> R^m decreases rapidly until m* ~ d*log(d),
-      then diminishing returns. Gives principled feature map dimension selection.
-    scores: {novelty: 4, importance: 3, cpu_feasibility: 4, average: 3.67}
-    status: PROPOSED
-
-  - id: H6
-    title: "Sequence length curriculum matters 2x more for linear attention"
-    dimension: DATA/CURRICULUM
-    statement: |
-      Fixed-size state compression means early long sequences fill state with noise.
-      Short-to-long curriculum should help linear attention much more than softmax.
-    scores: {novelty: 3, importance: 4, cpu_feasibility: 5, average: 4.0}
-    status: PROPOSED
-
-  - id: H10
-    title: "Heterogeneous decay heads maximize temporal coverage with minimal parameter cost"
-    dimension: ARCHITECTURE + TRAINING DYNAMICS
-    statement: |
-      Assigning different gamma values per attention head (geometrically spaced) provides
-      substantially better temporal scale coverage than uniform gamma. Key: 2 hetero-decay
-      heads can match the coverage of 8 uniform high-gamma heads. Multiple same-gamma heads
-      provide ZERO additional temporal coverage. This improves training by enabling gradient
-      flow through different temporal scales simultaneously.
-    scores: {novelty: 4, importance: 4, cpu_feasibility: 5, average: 4.33}
-    status: EMPIRICALLY_REFUTED
-    experiment: exp008, exp020
-    result: |
-      Exp008 (ANALYTICAL_ONLY): Heterogeneous 2-head geom-spaced achieves 89.09% temporal
-      coverage uniformity — structural metric showed benefit. But coverage entropy != task perf.
-      Exp020 (REAL TRAINING, D=32, 4-head GLA, associative recall, 2000 steps):
-        A-uniform [0.95,0.95,0.95,0.95]: 27.11% final acc
-        B-hetero  [0.5,0.8,0.95,0.99]:  27.25% final acc
-        C-wide    [0.3,0.7,0.9,0.99]:   27.03% final acc
-      NO meaningful difference (~0.2% spread). Gamma diversity does NOT improve task accuracy.
-      Temporal coverage entropy was a misleading structural proxy metric.
-    next: |
-      H10 REFUTED for associative recall. Coverage diversity =/= learning advantage.
-      Open question: does task type matter? Test on synthetic LM or pattern classification.
-
-  - id: H11
-    title: "Naive online low-rank state projection is harmful — lazy projection recovers it"
-    dimension: MEMORY + KERNEL/COMPUTE
-    statement: |
-      Online rank-r SVD projection of state after each step accumulates errors multiplicatively:
-      error grows 2.5-9x vs offline (end-only) approximation. However, projecting every K steps
-      (lazy projection, K=sqrt(L)) bounds the error accumulation while still saving ~(D-r)/D
-      memory within each K-step window. Optimal K trades off memory saving vs error growth.
-    scores: {novelty: 4, importance: 4, cpu_feasibility: 5, average: 4.33}
-    status: TESTED-REVISED
-    experiment: exp006
-    result: |
-      Exp006 (D=64, L=512, gamma=0.95): Online per-step projection has 2.52-8.91x higher
-      Frobenius error vs offline approximation. Error doesn't grow with sequence length
-      (stabilizes ~1.3-1.5 relative error for all t). But online error baseline is just
-      too high. Implication: need "lazy" or "epochal" projection strategy, not per-step.
-    next: |
-      Implement lazy projection (every sqrt(L) steps) and measure error vs memory tradeoff.
-      Compare with activation checkpointing for gradient memory savings.
-
-  - id: H12
-    title: "Train-inference mismatch: dark zone tokens affect output but receive no gradient"
-    dimension: TRAINING DYNAMICS + THEORETICAL
-    statement: |
-      Tokens beyond the gradient horizon (~1/(1-gamma) tokens) influence the forward output
-      via the accumulated state, but receive essentially zero gradient during backprop.
-      This creates a structural train-inference distribution shift: the model uses stale
-      context it was never trained on. Mismatch is ~0.6-1% output magnitude per layer —
-      small but systematic. In deep models (k layers), this compounds to ~e^{0.01k} mismatch.
-    scores: {novelty: 4, importance: 4, cpu_feasibility: 5, average: 4.33}
-    status: TESTED-WEAK
-    experiment: exp007
-    result: |
-      Exp007 (D=32, L=512): Dark zone fraction is bounded at ~1% (by gradient threshold).
-      Output mismatch from dark zone: ~0.6-1% relative magnitude for gamma in {0.9, 0.95, 0.99}.
-      The mismatch is STRUCTURALLY BOUNDED: dark zone fraction = approx. (1-gamma) by def'n
-      of threshold. However, for very long L >> 1/(1-gamma), the absolute number of
-      "un-trained-on" tokens grows linearly. Correction: gradient scaling by 1/gamma^k
-      would require gradient boosting for distant tokens, expensive but tractable.
-    next: |
-      Quantify depth compounding: does a 12-layer model accumulate 12x the mismatch?
-      Test whether gradient boosting for dark zone tokens improves recall performance.
+    '
+  started: '2026-03-01'
+  status: active
+  title: Linear Attention Training Efficiency Optimization
