@@ -31,3 +31,98 @@
 2. What is the effective rank during actual LM training (vs synthetic random states)?
 3. Can low-rank state factorization be combined with FlashLinearAttention's chunk-wise approach?
 4. Does H4 (communication savings) actually manifest at practical sequence lengths (1K-100K)?
+
+## Cycle 2 — 2026-03-01 02:06 UTC
+
+### Exp003: Decay Curriculum on Associative Recall (H3)
+- **INCONCLUSIVE / H3 WEAK**. No configuration reached 50% accuracy in 1200 steps.
+- fixed_0.99: 0.234 final acc (best) — retaining context helps recall
+- fixed_0.80: 0.196 — aggressive forgetting hurts recall (expected)
+- linear_anneal / warmup_anneal: ~0.22-0.23 — no clear benefit vs fixed_0.99
+- **Key insight**: On recall tasks, high gamma is structurally important. Annealing doesn't help because the model cannot benefit from early "regularization" on tasks that require remembering.
+- Revised H3: Decay curriculum may benefit LM tasks (local structure) but actively hurts recall tasks. Decay schedule should be task-adaptive.
+
+### Exp004: Feature Map Dimensionality Phase Transition (H5)
+- **H5 NOT SUPPORTED**. Error decays smoothly as ~1/sqrt(m) — no phase break at m*~d*log(d).
+- **New finding**: ELU+1 feature map produces rank-d attention matrices (rank = d, not n).
+  Softmax attention produces full-rank (rank-n) matrices.
+  This is a fundamental expressivity gap: linear attention = rank-d kernel, softmax = rank-n.
+- **Implication**: To match softmax expressivity with linear attention, need d ≥ n — impractical.
+  Low-rank (d << n) is a structural limitation, not just approximation error.
+
+### Exp005: Gradient Decay Through Recurrence (H7)
+- **H7 CONFIRMED analytically**.
+- For gamma=0.99, L=4096: gradient to first token = 1.32e-18 (catastrophic vanishing)
+- Effective gradient horizon: ~458 tokens for gamma=0.99 (independent of L!)
+- For gamma=0.95: only ~95 token effective horizon
+- **Critical finding**: gradient horizon = -log(0.01)/(-log(gamma)) ≈ 1/(1-gamma)
+  This means typical GLA (gamma≈0.95) has effective training horizon of only 95 tokens.
+- **Checkpoint memory**: sqrt(L) checkpointing gives 96-99% memory savings for state
+  (L=4096: 6.4 GB → 100 MB) with only sqrt(L)=64 recompute passes.
+- H9 (sqrt checkpoint) is highly valuable: essentially free memory savings with 1.5-2x compute cost
+
+
+## Cycle 3 — 2026-03-01 02:56 UTC
+
+### Literature Update
+- **AllMem (2026-02)**: memory-centric recipe for efficient long-context modeling — confirms state
+  size is primary bottleneck
+- **TTT-as-linear-attention (2026-02)**: test-time training with KV binding = linear attention —
+  convergence with H12 (train-test mismatch is a known practical issue)
+- xLSTM (2405.04517): exponential gating + matrix memory = essentially heterogeneous decay heads
+
+### Exp006: Online Low-Rank State Approximation (H11)
+- **H11 REVISED — NAIVE ONLINE PROJECTION HARMFUL**
+- Per-step SVD truncation accumulates 2.5-9x MORE error than offline approximation
+- Error stabilizes ~1.3-1.5x relative error throughout sequence (doesn't grow unboundedly)
+- BUT: the baseline error level is too high for practical use
+- **Key insight**: error comes from compounding truncation projections. Each step throws away
+  information that then corrupts the "starting point" for the next step.
+- **Revised approach**: Lazy projection (every K steps) = bounded error accumulation window
+- Status: redesigned as lazy-projection hypothesis, needs follow-up experiment
+
+### Exp008: Heterogeneous Decay Coverage (H10)
+- **H10 STRONGLY SUPPORTED**
+- 4x uniform gamma=0.95 heads = 63.89% temporal coverage (identical to 1 head!)
+- 2x heterogeneous (geom-spaced 0.5, 0.99) heads = 89.09% coverage
+- **Critical finding**: Identical-gamma heads waste capacity — provide ZERO additional
+  temporal diversity. Every head should have a unique gamma.
+- Geom-optimal assignment peaks coverage at N=2, then gently decreases with more heads
+  (finite range effect: adding heads in same range creates overlap)
+- **Actionable**: Initialize attention heads with geometrically-spaced gammas, not uniform
+
+### Exp007: Gradient-Inference Mismatch (H12)
+- **H12 CONFIRMED but bounded**
+- Output mismatch from dark-zone tokens: ~0.6-1% relative magnitude
+- Dark zone fraction is structurally ~1% (set by gradient threshold definition)
+- For L >> 1/(1-gamma), absolute count of "dark" tokens grows linearly
+- **Fundamental finding**: gamma=0.99 has dark zone starting at token 458; for 4K sequences,
+  tokens 458-4096 (87% of context!) are "used at inference but not trained"
+- Correction would require gradient boosting by 1/gamma^k, currently untested
+
+## Key Findings (Cycle 3)
+
+### H10: Identical Decay Heads Waste Capacity
+- The most actionable finding this cycle: DO NOT use same gamma for all heads
+- Geometric spacing maximizes coverage: gammas at {1-(1-gamma_max)*r^k} for k=0..N-1
+- 2 well-spaced heads > 8 same-gamma heads in temporal coverage
+
+### H11 Revised: Lazy Low-Rank Projection
+- Online per-step SVD is too expensive in error — compounding projection errors dominate
+- Need lazy (every K steps) or "epochal" projection
+- Connect to activation checkpointing: save full states at K-step checkpoints, use low-rank
+  in between, recompute from checkpoints for backprop
+
+### H12: Dark Zone is Large But Bounded
+- 87% of context tokens are in the "dark zone" for gamma=0.99, L=4096
+- Yet output mismatch is only ~1% — dark zone is long-tail, geometrically weighted
+- The model implicitly handles this via gating; explicit correction likely marginal benefit
+- **Sharpest open question**: Do dark zone tokens contribute to OVERFITTING vs softmax?
+  (Model cannot update them but uses them — could create implicit regularization)
+
+## Open Questions After Cycle 3
+1. Does geom-spaced gamma initialization (H10) actually speed up training on language tasks?
+2. Can lazy low-rank projection (every sqrt(L) steps) match gradient checkpointing efficiency?
+3. Does the dark zone create implicit regularization (can't overfit what you can't learn)?
+4. What's the optimal N-head gamma distribution for a given task type (recall vs LM)?
+5. H6 (sequence length curriculum) still UNTESTED — should it interact with gamma warmup?

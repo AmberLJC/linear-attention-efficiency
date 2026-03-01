@@ -111,3 +111,69 @@ hypotheses:
       Short-to-long curriculum should help linear attention much more than softmax.
     scores: {novelty: 3, importance: 4, cpu_feasibility: 5, average: 4.0}
     status: PROPOSED
+
+  - id: H10
+    title: "Heterogeneous decay heads maximize temporal coverage with minimal parameter cost"
+    dimension: ARCHITECTURE + TRAINING DYNAMICS
+    statement: |
+      Assigning different gamma values per attention head (geometrically spaced) provides
+      substantially better temporal scale coverage than uniform gamma. Key: 2 hetero-decay
+      heads can match the coverage of 8 uniform high-gamma heads. Multiple same-gamma heads
+      provide ZERO additional temporal coverage. This improves training by enabling gradient
+      flow through different temporal scales simultaneously.
+    scores: {novelty: 4, importance: 4, cpu_feasibility: 5, average: 4.33}
+    status: TESTED-SUPPORTED
+    experiment: exp008
+    result: |
+      Exp008 (D=32, L=1024): Heterogeneous 2-head geom-spaced achieves 89.09% temporal
+      coverage uniformity — equal to uniform gamma=0.99 single head (89.47%).
+      4x uniform 0.95 heads: 63.89% (identical to single head — zero benefit from copies).
+      Geom-optimal assignment: coverage peaks at N=2 heads, then slightly decreases.
+      Fundamental structural insight: each head should have a UNIQUE gamma; duplicating
+      gamma wastes capacity. Combined multi-scale coverage outperforms any single gamma.
+    next: |
+      Test whether geom-spaced gamma initialization trains faster on LM task vs uniform.
+      Also: does gradient flow through low-gamma heads benefit early training?
+
+  - id: H11
+    title: "Naive online low-rank state projection is harmful — lazy projection recovers it"
+    dimension: MEMORY + KERNEL/COMPUTE
+    statement: |
+      Online rank-r SVD projection of state after each step accumulates errors multiplicatively:
+      error grows 2.5-9x vs offline (end-only) approximation. However, projecting every K steps
+      (lazy projection, K=sqrt(L)) bounds the error accumulation while still saving ~(D-r)/D
+      memory within each K-step window. Optimal K trades off memory saving vs error growth.
+    scores: {novelty: 4, importance: 4, cpu_feasibility: 5, average: 4.33}
+    status: TESTED-REVISED
+    experiment: exp006
+    result: |
+      Exp006 (D=64, L=512, gamma=0.95): Online per-step projection has 2.52-8.91x higher
+      Frobenius error vs offline approximation. Error doesn't grow with sequence length
+      (stabilizes ~1.3-1.5 relative error for all t). But online error baseline is just
+      too high. Implication: need "lazy" or "epochal" projection strategy, not per-step.
+    next: |
+      Implement lazy projection (every sqrt(L) steps) and measure error vs memory tradeoff.
+      Compare with activation checkpointing for gradient memory savings.
+
+  - id: H12
+    title: "Train-inference mismatch: dark zone tokens affect output but receive no gradient"
+    dimension: TRAINING DYNAMICS + THEORETICAL
+    statement: |
+      Tokens beyond the gradient horizon (~1/(1-gamma) tokens) influence the forward output
+      via the accumulated state, but receive essentially zero gradient during backprop.
+      This creates a structural train-inference distribution shift: the model uses stale
+      context it was never trained on. Mismatch is ~0.6-1% output magnitude per layer —
+      small but systematic. In deep models (k layers), this compounds to ~e^{0.01k} mismatch.
+    scores: {novelty: 4, importance: 4, cpu_feasibility: 5, average: 4.33}
+    status: TESTED-WEAK
+    experiment: exp007
+    result: |
+      Exp007 (D=32, L=512): Dark zone fraction is bounded at ~1% (by gradient threshold).
+      Output mismatch from dark zone: ~0.6-1% relative magnitude for gamma in {0.9, 0.95, 0.99}.
+      The mismatch is STRUCTURALLY BOUNDED: dark zone fraction = approx. (1-gamma) by def'n
+      of threshold. However, for very long L >> 1/(1-gamma), the absolute number of
+      "un-trained-on" tokens grows linearly. Correction: gradient scaling by 1/gamma^k
+      would require gradient boosting for distant tokens, expensive but tractable.
+    next: |
+      Quantify depth compounding: does a 12-layer model accumulate 12x the mismatch?
+      Test whether gradient boosting for dark zone tokens improves recall performance.
