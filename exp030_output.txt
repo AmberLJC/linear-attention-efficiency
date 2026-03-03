@@ -1,0 +1,32 @@
+Attack 1c: Model Size (D) Sweep
+num_pairs=4, seq_len=64, steps=1500
+------------------------------------------------------------
+  D= 16 rank=  2 => acc=0.102  (23s)
+  D= 16 rank=  4 => acc=0.168  (23s)
+  D= 16 rank=  8 => acc=0.078  (24s)
+  D= 16 rank= 16 => acc=0.223  (33s)
+  D= 32 rank=  2 => acc=0.064  (26s)
+  D= 32 rank=  4 => acc=0.175  (26s)
+  D= 32 rank=  8 => acc=0.244  (27s)
+  D= 32 rank= 32 => acc=0.394  (42s)
+  D= 64 rank=  2 => acc=0.089  (36s)
+  D= 64 rank=  4 => acc=0.177  (36s)
+  D= 64 rank=  8 => acc=0.177  (37s)
+  D= 64 rank= 16 => acc=0.261  (39s)
+  D= 64 rank= 64 => acc=0.899  (97s)
+  D=128 rank=  2 => acc=0.099  (60s)
+  D=128 rank=  4 => acc=0.177  (60s)
+  D=128 rank=  8 => acc=0.244  (60s)
+  D=128 rank= 16 => acc=0.241  (62s)
+  D=128 rank=128 => acc=0.980  (345s)
+
+=== Attack 1c Summary ===
+  D= 16  min_rank= 16  full_acc=0.223  ratio=1.00
+  D= 32  min_rank= 32  full_acc=0.394  ratio=1.00
+  D= 64  min_rank= 64  full_acc=0.899  ratio=1.00
+  D=128  min_rank=128  full_acc=0.980  ratio=1.00
+
+Conclusion:
+If min_rank stays ~8 regardless of D -> rank is task-determined (HOLDS)
+If min_rank scales with D -> rank is model-size dependent (BREAKS)
+Saved to exp030_results.pkl

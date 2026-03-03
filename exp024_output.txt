@@ -1,0 +1,25 @@
+Attack 1a: Task Complexity — rank-8 vs full-rank as num_pairs grows
+D=32, SEQ_LEN=64, VOCAB=32, STEPS=1500
+ pairs   rank      acc    time
+-----------------------------------
+  pairs= 2 rank= 8 => acc=0.518  (40s)
+  pairs= 2 rank=32 => acc=0.530  (58s)
+  pairs= 4 rank= 8 => acc=0.305  (40s)
+  pairs= 4 rank=32 => acc=0.307  (60s)
+  pairs= 8 rank= 8 => acc=0.192  (43s)
+  pairs= 8 rank=32 => acc=0.196  (61s)
+  pairs=12 rank= 8 => acc=0.154  (45s)
+  pairs=12 rank=32 => acc=0.159  (68s)
+  pairs=16 rank= 8 => acc=0.136  (48s)
+  pairs=16 rank=32 => acc=0.146  (69s)
+
+=== Attack 1a Summary ===
+ pairs    rank8     full      gap    verdict
+     2  0.518    0.530    +0.012    HOLDS
+     4  0.305    0.307    +0.002    HOLDS
+     8  0.192    0.196    +0.004    HOLDS
+    12  0.154    0.159    +0.005    HOLDS
+    16  0.136    0.146    +0.010    BREAKS
+
+Finding 1 BREAKS at num_pairs=16: rank-8 insufficient
+Saved to exp024_results.pkl
